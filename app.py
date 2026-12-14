@@ -1,3 +1,4 @@
+
 from dotenv import load_dotenv
 load_dotenv()
 
@@ -17,17 +18,36 @@ from db_utils import (
 app = Flask(__name__)
 CORS(app)
 
+
+# ---------------- HOME ROUTE ---------------- #
+
+@app.route('/', methods=['GET'])
+def home():
+    return jsonify({
+        'message': 'Aquaculture Chatbot API is running!'
+    }), 200
+
+
 # ---------------- CHAT ROUTE ---------------- #
 
 @app.route('/chat', methods=['POST'])
 def chat():
 
-    data = request.get_json()
+    data = request.get_json(silent=True)
 
     if not data or 'message' not in data:
-        return jsonify({'error': 'Missing "message" in JSON body'}), 400
+        return jsonify({
+            'error': 'Missing "message" in JSON body'
+        }), 400
 
     user_message = data['message']
+
+    if not isinstance(user_message, str) or not user_message.strip():
+        return jsonify({
+            'error': 'Message must be a non-empty string'
+        }), 400
+
+    user_message = user_message.strip()
 
     # Search in database
     answer = find_answer_in_knowledge_base(user_message)
@@ -36,40 +56,56 @@ def chat():
     if not answer:
 
         ollama_prompt = f"""
-        You are an aquaculture chatbot.
+You are an aquaculture chatbot.
 
-        Rules:
-        1. Answer only aquaculture and fish farming questions.
-        2. Keep answers short and simple.
-        3. Never generate Chinese or other languages.
-        4. Never generate extra instructions.
-        5. If the question is NOT related to aquaculture or fish farming,
-        ALWAYS reply with EXACTLY this sentence and nothing else:
-        "I am an aquaculture specialist so ask me aquaculture related questions."
+Rules:
+1. Answer only aquaculture and fish farming questions.
+2. Keep answers short and simple.
+3. Never generate Chinese or other languages.
+4. Never generate extra instructions.
+5. If the question is NOT related to aquaculture or fish farming,
+ALWAYS reply with EXACTLY this sentence and nothing else:
+"I am an aquaculture specialist so ask me aquaculture related questions."
 
-        User question:
-        {user_message}
-        """
+User question:
+{user_message}
+"""
 
-        response = requests.post(
-            "http://localhost:11434/api/generate",
-            json={
-                "model": "phi3",
-                "prompt": ollama_prompt,
-                "stream": False,
-                "options": {
-                    "temperature": 0.2
-                }
-            }
-        )
+        try:
+            response = requests.post(
+                "http://localhost:11434/api/generate",
+                json={
+                    "model": "phi3",
+                    "prompt": ollama_prompt,
+                    "stream": False,
+                    "options": {
+                        "temperature": 0.2
+                    }
+                },
+                timeout=30
+            )
 
-        result = response.json()
-        answer = result["response"]
+            response.raise_for_status()
+
+            result = response.json()
+            answer = result.get("response")
+
+            if not answer:
+                return jsonify({
+                    'error': 'No response received from Ollama'
+                }), 502
+
+        except requests.exceptions.RequestException:
+            return jsonify({
+                'error': 'Unable to connect to the AI service'
+            }), 502
 
     # Save conversation
     save_message(user_message, answer)
 
-    return jsonify({'response': answer}), 200
+    return jsonify({
+        'response': answer
+    }), 200
 
 
 # ---------------- SIGNUP ROUTE ---------------- #
@@ -77,51 +113,69 @@ def chat():
 @app.route('/signup', methods=['POST'])
 def signup():
 
-    data = request.get_json()
+    data = request.get_json(silent=True)
 
-    username = data['username']
-    email = data['email']
-    password = data['password']
-
-    # Hash password
-    hashed_password = generate_password_hash(password)
-
-    connection = get_db_connection()
-    cursor = connection.cursor()
-
-    # Check existing email
-    query = "SELECT * FROM users WHERE email = %s"
-    cursor.execute(query, (email,))
-
-    existing_user = cursor.fetchone()
-
-    if existing_user:
-
-        cursor.close()
-        connection.close()
-
+    if not data:
         return jsonify({
-            'message': 'Email already exists'
+            'error': 'Invalid JSON request'
         }), 400
 
-    # Insert user
-    insert_query = """
-    INSERT INTO users (username, email, password)
-    VALUES (%s, %s, %s)
-    """
+    username = data.get('username')
+    email = data.get('email')
+    password = data.get('password')
 
-    values = (username, email, hashed_password)
+    if not username or not email or not password:
+        return jsonify({
+            'error': 'Username, email and password are required'
+        }), 400
 
-    cursor.execute(insert_query, values)
+    hashed_password = generate_password_hash(password)
 
-    connection.commit()
+    connection = None
+    cursor = None
 
-    cursor.close()
-    connection.close()
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
 
-    return jsonify({
-        'message': 'User registered successfully'
-    }), 201
+        query = "SELECT * FROM users WHERE email = %s"
+        cursor.execute(query, (email,))
+
+        existing_user = cursor.fetchone()
+
+        if existing_user:
+            return jsonify({
+                'message': 'Email already exists'
+            }), 400
+
+        insert_query = """
+        INSERT INTO users (username, email, password)
+        VALUES (%s, %s, %s)
+        """
+
+        values = (username, email, hashed_password)
+
+        cursor.execute(insert_query, values)
+        connection.commit()
+
+        return jsonify({
+            'message': 'User registered successfully'
+        }), 201
+
+    except Exception:
+        if connection:
+            connection.rollback()
+
+        return jsonify({
+            'error': 'Unable to register user'
+        }), 500
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
 
 
 # ---------------- LOGIN ROUTE ---------------- #
@@ -129,33 +183,56 @@ def signup():
 @app.route('/login', methods=['POST'])
 def login():
 
-    data = request.get_json()
+    data = request.get_json(silent=True)
 
-    email = data['email']
-    password = data['password']
+    if not data:
+        return jsonify({
+            'error': 'Invalid JSON request'
+        }), 400
 
-    connection = get_db_connection()
-    cursor = connection.cursor(dictionary=True)
+    email = data.get('email')
+    password = data.get('password')
 
-    query = "SELECT * FROM users WHERE email = %s"
+    if not email or not password:
+        return jsonify({
+            'error': 'Email and password are required'
+        }), 400
 
-    cursor.execute(query, (email,))
+    connection = None
+    cursor = None
 
-    user = cursor.fetchone()
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
 
-    cursor.close()
-    connection.close()
+        query = "SELECT * FROM users WHERE email = %s"
+        cursor.execute(query, (email,))
 
-    if user and check_password_hash(user['password'], password):
+        user = cursor.fetchone()
+
+        if user and check_password_hash(user['password'], password):
+            return jsonify({
+                'message': 'Login successful'
+            }), 200
 
         return jsonify({
-            'message': 'Login successful'
-        }), 200
+            'message': 'Invalid email or password'
+        }), 401
 
-    return jsonify({
-        'message': 'Invalid email or password'
-    }), 401
+    except Exception:
+        return jsonify({
+            'error': 'Unable to login'
+        }), 500
 
+    finally:
+        if cursor:
+            cursor.close()
+
+        if connection:
+            connection.close()
+
+
+# ---------------- APPLICATION START ---------------- #
 
 if __name__ == '__main__':
     app.run(debug=True, port=5000)
