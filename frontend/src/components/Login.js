@@ -1,60 +1,54 @@
+
 import { useState } from "react";
 
 function Login({ setShowLogin, setShowSignup }) {
-
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
+  // ---------------- LOGIN ----------------
+
   const handleLogin = async () => {
-
     try {
-
-      const response = await fetch("http://127.0.0.1:5000/login", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          email,
-          password
-        })
-      });
+      const response = await fetch(
+        "https://ai-chatbot-project-2-0u78.onrender.com/login",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            email,
+            password,
+          }),
+        }
+      );
 
       const data = await response.json();
 
       // SUCCESS
       if (response.status === 200) {
-
         alert("Login successful");
 
         // Hide login page
         setShowLogin(false);
 
-        // Make sure signup page is also hidden
+        // Hide signup page
         setShowSignup(false);
-
+      } else {
+        // FAILED LOGIN
+        alert(data.message || "Invalid email or password");
       }
-
-      // FAILED LOGIN
-      else {
-
-        alert(data.message);
-
-      }
-
     } catch (error) {
-
       console.error(error);
-
-      alert("Login failed");
+      alert("Unable to connect to server");
     }
   };
 
+  // ---------------- LOGIN UI ----------------
+
   return (
     <div className="auth-container">
-
       <div className="auth-box">
-
         <h2>Login</h2>
 
         <input
@@ -77,16 +71,16 @@ function Login({ setShowLogin, setShowSignup }) {
 
         <p>
           Don't have an account?{" "}
-          <span onClick={() => {
-            setShowLogin(false);
-            setShowSignup(true);
-          }}>
+          <span
+            onClick={() => {
+              setShowLogin(false);
+              setShowSignup(true);
+            }}
+          >
             Signup
           </span>
         </p>
-
       </div>
-
     </div>
   );
 }

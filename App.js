@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import "./App.css";
 
@@ -9,6 +10,9 @@ import Login from "./components/Login";
 import Signup from "./components/Signup";
 
 function App() {
+  // Authentication control
+  const DISABLE_AUTH =
+    process.env.REACT_APP_DISABLE_AUTH === "true";
 
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
@@ -20,7 +24,11 @@ function App() {
 
   // ---------------- LOGIN PAGE ----------------
 
-  if (showLogin === true && showSignup === false) {
+  if (
+    !DISABLE_AUTH &&
+    showLogin === true &&
+    showSignup === false
+  ) {
     return (
       <Login
         setShowLogin={setShowLogin}
@@ -31,7 +39,7 @@ function App() {
 
   // ---------------- SIGNUP PAGE ----------------
 
-  if (showSignup === true) {
+  if (!DISABLE_AUTH && showSignup === true) {
     return (
       <Signup
         setShowLogin={setShowLogin}
@@ -43,7 +51,6 @@ function App() {
   // ---------------- SEND MESSAGE ----------------
 
   const sendMessage = async () => {
-
     if (!input.trim()) return;
 
     // Save input before clearing
@@ -52,7 +59,7 @@ function App() {
     // User message object
     const userMessage = {
       sender: "user",
-      text: userText
+      text: userText,
     };
 
     // Add user message to chat
@@ -65,34 +72,34 @@ function App() {
     setLoading(true);
 
     try {
-
-      const response = await fetch("http://127.0.0.1:5000/chat", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          message: userText
-        })
-      });
+      const response = await fetch(
+        "https://ai-chatbot-project-2-0u78.onrender.com/chat",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            message: userText,
+          }),
+        }
+      );
 
       const data = await response.json();
 
       // Bot response
       const botMessage = {
         sender: "bot",
-        text: data.response
+        text: data.response,
       };
 
       setMessages((prev) => [...prev, botMessage]);
-
     } catch (error) {
-
       console.error(error);
 
       const errorMessage = {
         sender: "bot",
-        text: "Error connecting to server"
+        text: "Error connecting to server",
       };
 
       setMessages((prev) => [...prev, errorMessage]);
@@ -111,7 +118,6 @@ function App() {
   // ---------------- LOGOUT ----------------
 
   const logout = () => {
-
     setShowLogin(true);
     setShowSignup(false);
 
@@ -123,18 +129,14 @@ function App() {
 
   return (
     <div className="app">
-
       <div className="chat-container">
-
         <Header
           clearChat={clearChat}
           logout={logout}
         />
 
         {messages.length === 0 ? (
-
           <div className="welcome-screen">
-
             <h2>🐟 Welcome to Aquaculture AI Assistant</h2>
 
             <p>Ask me about:</p>
@@ -146,20 +148,16 @@ function App() {
               <li>Fish Diseases</li>
               <li>Pond Management</li>
             </ul>
-
           </div>
-
         ) : (
-
           <ChatBox
             messages={[
               ...messages,
               ...(loading
                 ? [{ sender: "bot", text: "Bot is typing..." }]
-                : [])
+                : []),
             ]}
           />
-
         )}
 
         <InputBox
@@ -167,9 +165,7 @@ function App() {
           setInput={setInput}
           sendMessage={sendMessage}
         />
-
       </div>
-
     </div>
   );
 }
