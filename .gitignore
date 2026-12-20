@@ -1,6 +1,18 @@
+
+# Environment variables and secrets
 .env
+.proxy_token
+frontend/.env
+
+# Python cache files
 __pycache__/
 *.py[cod]
+
+# Frontend dependencies and build files
 frontend/node_modules/
-frontend/.env
 frontend/dist/
+
+# Cloudflare executable
+cloudflared.exe
+
+isrgrootx1.pem
