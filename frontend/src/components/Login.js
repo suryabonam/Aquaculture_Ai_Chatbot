@@ -10,7 +10,7 @@ function Login({ setShowLogin, setShowSignup }) {
   const handleLogin = async () => {
     try {
       const response = await fetch(
-        "https://ai-chatbot-project-2-0u78.onrender.com/login",
+        "http://127.0.0.1:5000/login",
         {
           method: "POST",
           headers: {
@@ -36,10 +36,10 @@ function Login({ setShowLogin, setShowSignup }) {
         setShowSignup(false);
       } else {
         // FAILED LOGIN
-        alert(data.message || "Invalid email or password");
+        alert(data.message || data.error || "Invalid email or password");
       }
     } catch (error) {
-      console.error(error);
+      console.error("Login Error:", error);
       alert("Unable to connect to server");
     }
   };
