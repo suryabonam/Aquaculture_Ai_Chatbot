@@ -1,47 +1,49 @@
 import { useState } from "react";
 
 function Signup({ setShowLogin, setShowSignup }) {
-
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
   const handleSignup = async () => {
+    if (!username || !email || !password) {
+      alert("Please fill in all fields");
+      return;
+    }
 
     try {
-
-      const response = await fetch("http://127.0.0.1:5000/signup", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          username,
-          email,
-          password
-        })
-      });
+      const response = await fetch(
+        `${process.env.REACT_APP_API_URL}/signup`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            username,
+            email,
+            password
+          })
+        }
+      );
 
       const data = await response.json();
 
-      alert(data.message);
+      alert(data.message || "Signup completed");
 
       if (response.status === 201) {
         setShowSignup(false);
         setShowLogin(true);
       }
-
     } catch (error) {
-      console.error(error);
-      alert("Signup failed");
+      console.error("Signup error:", error);
+      alert("Signup failed. Please check your connection.");
     }
   };
 
   return (
     <div className="auth-container">
-
       <div className="auth-box">
-
         <h2>Signup</h2>
 
         <input
@@ -71,16 +73,16 @@ function Signup({ setShowLogin, setShowSignup }) {
 
         <p>
           Already have an account?{" "}
-          <span onClick={() => {
-            setShowSignup(false);
-            setShowLogin(true);
-          }}>
+          <span
+            onClick={() => {
+              setShowSignup(false);
+              setShowLogin(true);
+            }}
+          >
             Login
           </span>
         </p>
-
       </div>
-
     </div>
   );
 }
