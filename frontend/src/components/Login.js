@@ -5,12 +5,15 @@ function Login({ setShowLogin, setShowSignup }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
-  // ---------------- LOGIN ----------------
-
   const handleLogin = async () => {
+    if (!email || !password) {
+      alert("Please enter email and password");
+      return;
+    }
+
     try {
       const response = await fetch(
-        "http://127.0.0.1:5000/login",
+        `${process.env.REACT_APP_API_URL}/login`,
         {
           method: "POST",
           headers: {
@@ -25,17 +28,11 @@ function Login({ setShowLogin, setShowSignup }) {
 
       const data = await response.json();
 
-      // SUCCESS
       if (response.status === 200) {
         alert("Login successful");
-
-        // Hide login page
         setShowLogin(false);
-
-        // Hide signup page
         setShowSignup(false);
       } else {
-        // FAILED LOGIN
         alert(data.message || data.error || "Invalid email or password");
       }
     } catch (error) {
@@ -43,8 +40,6 @@ function Login({ setShowLogin, setShowSignup }) {
       alert("Unable to connect to server");
     }
   };
-
-  // ---------------- LOGIN UI ----------------
 
   return (
     <div className="auth-container">
